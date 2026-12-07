@@ -5,34 +5,34 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Attendance Register</title>
 <style>
-:root{--bg:#f1f4f6;--card:#fff;--ink:#14212b;--mute:#5d6b76;--line:#d5dce1;--ok:#17703f;--okbg:#dff3e6;--no:#a8231b;--nobg:#fbe3e1;--wait:#7a5c00;--waitbg:#fbf0cc;--acc:#1f4e79;color-scheme:light}
-@media(prefers-color-scheme:dark){:root{--bg:#10171c;--card:#182229;--ink:#e6edf1;--mute:#93a3ae;--line:#2c3a44;--ok:#6fd49b;--okbg:#17372a;--no:#ff9a92;--nobg:#401d1b;--wait:#f0cd6b;--waitbg:#3b3110;--acc:#7db4e6;color-scheme:dark}}
+:root{--bg:#f1f4f6;--card:#fff;--ink:#9a2b16;--mute:#7e4a3e;--head:#14306b;--line:#d5dce1;--ok:#17703f;--okbg:#dff3e6;--no:#a8231b;--nobg:#fbe3e1;--wait:#7a5c00;--waitbg:#fbf0cc;--acc:#14306b;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#10171c;--card:#182229;--ink:#ec8a72;--mute:#c79284;--head:#9dbcf0;--line:#2c3a44;--ok:#6fd49b;--okbg:#17372a;--no:#ff9a92;--nobg:#401d1b;--wait:#f0cd6b;--waitbg:#3b3110;--acc:#9dbcf0;color-scheme:dark}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:860px;margin:0 auto;padding:24px 16px 48px}
-h1{font-size:1.5rem;margin:0 0 4px;letter-spacing:-.01em}
+h1{font-size:1.5rem;margin:0 0 4px;letter-spacing:-.01em;color:var(--head)}
 .sub{color:var(--mute);margin:0 0 20px}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}
 .row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
-label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--mute);flex:1 1 200px}
+label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--head);font-weight:600;flex:1 1 200px}
 input,select,textarea,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
 textarea{width:100%;min-height:90px;resize:vertical}
 button{cursor:pointer;background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600}
 @media(prefers-color-scheme:dark){button{color:#0b1217}}
 button.alt{background:var(--card);color:var(--ink);border-color:var(--line);font-weight:500}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-details summary{cursor:pointer;color:var(--acc);font-weight:600}
+details summary{cursor:pointer;color:var(--head);font-weight:700}
 details .row{margin-top:12px}
 .stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .stat{flex:1 1 120px;border-radius:8px;padding:10px 14px;font-size:.85rem}
-.stat b{display:block;font-size:1.6rem;line-height:1.2;font-variant-numeric:tabular-nums}
+.stat{color:var(--head)}.stat b{display:block;font-size:1.6rem;line-height:1.2;font-variant-numeric:tabular-nums}
 .s-ok{background:var(--okbg);color:var(--ok)}.s-no{background:var(--nobg);color:var(--no)}.s-wait{background:var(--waitbg);color:var(--wait)}.s-all{background:var(--bg);color:var(--mute)}
 .tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 .tools input{flex:1 1 180px}
 .tablewrap{overflow-x:auto}
 table{width:100%;border-collapse:collapse}
 th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
-th{font-size:.8rem;color:var(--mute);font-weight:600}
+th{font-size:.8rem;color:var(--head);font-weight:700}
 td.n{color:var(--mute);width:48px;font-variant-numeric:tabular-nums}
 .tag{display:inline-block;min-width:78px;text-align:center;padding:2px 10px;border-radius:999px;font-size:.82rem;font-weight:600}
 .t-ok{background:var(--okbg);color:var(--ok)}.t-no{background:var(--nobg);color:var(--no)}.t-wait{background:var(--waitbg);color:var(--wait)}
@@ -62,11 +62,11 @@ td.n{color:var(--mute);width:48px;font-variant-numeric:tabular-nums}
 <details class="panel" id="settings">
   <summary>Data sources</summary>
   <div class="row">
-    <label style="flex-basis:100%">Form responses CSV link (Sheet 1: Timestamp, Date, Select your Name, Sub-Group)
-      <input type="url" id="urlResp" value="https://docs.google.com/spreadsheets/d/e/2PACX-1vQ8ipNDx6Yxdo6RfcUPTsm1CliGuHYyQFDvYYe1dqHkeqMEDAsCRQxH4meLpaOoiCsiqBkb4EwQ_8j_/pub?output=csv">
+    <label style="flex-basis:100%">Form responses CSV link (Timestamp, Date, Select your Name, Sub- Group)
+      <input type="url" id="urlResp" value="https://docs.google.com/spreadsheets/d/e/2PACX-1vQ8ipNDx6Yxdo6RfcUPTsm1CliGuHYyQFDvYYe1dqHkeqMEDAsCRQxH4meLpaOoiCsiqBkb4EwQ_8j_/pub?gid=1146161121&single=true&output=csv">
     </label>
-    <label style="flex-basis:100%">Master names CSV link (Sheet 2). Column A = name, optional column B = sub-group.
-      <input type="url" id="urlNames" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?gid=...&single=true&output=csv">
+    <label style="flex-basis:100%">Master names CSV link (column A = name, optional column B = sub-group)
+      <input type="url" id="urlNames" value="https://docs.google.com/spreadsheets/d/e/2PACX-1vQ8ipNDx6Yxdo6RfcUPTsm1CliGuHYyQFDvYYe1dqHkeqMEDAsCRQxH4meLpaOoiCsiqBkb4EwQ_8j_/pub?gid=353386989&single=true&output=csv">
     </label>
     <label style="flex-basis:100%">Or paste the names, one per line, optionally as Name, Sub-group (used when no link is given)
       <textarea id="pasted" placeholder="Ada Okafor, Group A&#10;Tunde Bello, Group B&#10;..."></textarea>
@@ -103,8 +103,8 @@ td.n{color:var(--mute);width:48px;font-variant-numeric:tabular-nums}
 <script>
 const $ = id => document.getElementById(id);
 const store = {
-  get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
-  set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
+  get(k){ try { return localStorage.getItem("att2_"+k); } catch(e){ return null; } },
+  set(k,v){ try { localStorage.setItem("att2_"+k,v); } catch(e){} }
 };
 let results = [];
 
