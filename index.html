@@ -37,6 +37,7 @@ td.n{color:var(--mute);width:48px;font-variant-numeric:tabular-nums}
 .tag{display:inline-block;min-width:78px;text-align:center;padding:2px 10px;border-radius:999px;font-size:.82rem;font-weight:600}
 .t-ok{background:var(--okbg);color:var(--ok)}.t-no{background:var(--nobg);color:var(--no)}.t-wait{background:var(--waitbg);color:var(--wait)}
 #msg{margin:0 0 12px;font-size:.9rem}.err{color:var(--no)}.info{color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}.chip{border:1px solid var(--line);border-radius:6px;padding:4px 10px;font-size:.82rem;color:var(--mute)}.chip b{color:var(--ink);font-variant-numeric:tabular-nums}
 .note{font-size:.82rem;color:var(--mute);margin:8px 0 0}
 </style>
 </head>
@@ -61,14 +62,14 @@ td.n{color:var(--mute);width:48px;font-variant-numeric:tabular-nums}
 <details class="panel" id="settings">
   <summary>Data sources</summary>
   <div class="row">
-    <label style="flex-basis:100%">Form responses CSV link (Sheet 1: Timestamp, Date, Select your Name)
+    <label style="flex-basis:100%">Form responses CSV link (Sheet 1: Timestamp, Date, Select your Name, Sub-Group)
       <input type="url" id="urlResp" value="https://docs.google.com/spreadsheets/d/e/2PACX-1vQ8ipNDx6Yxdo6RfcUPTsm1CliGuHYyQFDvYYe1dqHkeqMEDAsCRQxH4meLpaOoiCsiqBkb4EwQ_8j_/pub?output=csv">
     </label>
-    <label style="flex-basis:100%">Master names CSV link (Sheet 2). Publish Sheet 2 as CSV and paste its link here.
+    <label style="flex-basis:100%">Master names CSV link (Sheet 2). Column A = name, optional column B = sub-group.
       <input type="url" id="urlNames" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?gid=...&single=true&output=csv">
     </label>
-    <label style="flex-basis:100%">Or paste the names, one per line (used when no link is given)
-      <textarea id="pasted" placeholder="Ada Okafor&#10;Tunde Bello&#10;..."></textarea>
+    <label style="flex-basis:100%">Or paste the names, one per line, optionally as Name, Sub-group (used when no link is given)
+      <textarea id="pasted" placeholder="Ada Okafor, Group A&#10;Tunde Bello, Group B&#10;..."></textarea>
     </label>
   </div>
   <p class="note">Your choices are saved in this browser.</p>
@@ -83,14 +84,16 @@ td.n{color:var(--mute);width:48px;font-variant-numeric:tabular-nums}
     <div class="stat s-wait"><b id="cW">0</b>Pending</div>
     <div class="stat s-all"><b id="cT">0</b>On master list</div>
   </div>
+  <div class="chips" id="chips" aria-label="Attendance by sub-group"></div>
   <div class="tools">
     <input type="search" id="q" placeholder="Search names" aria-label="Search names">
     <select id="filter" aria-label="Filter by status"><option value="">All statuses</option><option>Present</option><option>Absent</option><option>Pending</option></select>
+    <select id="groupFilter" aria-label="Filter by sub-group"><option value="">All sub-groups</option></select>
     <button class="alt" id="export">Download CSV</button>
   </div>
   <div class="tablewrap">
     <table>
-      <thead><tr><th>#</th><th>Name</th><th>Status</th><th>Time submitted</th></tr></thead>
+      <thead><tr><th>#</th><th>Name</th><th>Sub-group</th><th>Status</th><th>Time submitted</th></tr></thead>
       <tbody id="rows"></tbody>
     </table>
   </div>
@@ -162,32 +165,34 @@ async function run(){
 
   let names = [];
   if (urlNames){
-    try { names = (await getCSV(urlNames)).map(r => (r[0] || "").trim()).filter(Boolean); }
+    try { names = (await getCSV(urlNames)).map(r => ({name:(r[0] || "").trim(), group:(r[1] || "").trim()})).filter(x => x.name); }
     catch(e){ return say("Could not load the master names sheet (" + e.message + ").", true); }
-    if (names.length && /^(name|names|full name|select your name)$/i.test(names[0])) names.shift();
+    if (names.length && /^(name|names|full name|select your name)$/i.test(names[0].name)) names.shift();
   } else {
-    names = pasted.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    names = pasted.split(/\r?\n/).map(l => { const p = l.split(/[,\t|]/); return {name:(p[0] || "").trim(), group:(p[1] || "").trim()}; }).filter(x => x.name);
   }
   if (!names.length) return say("No master list found. Add the Sheet 2 CSV link or paste the names under Data sources.", true);
 
   const head = (resp[0] || []).map(norm);
   let iT = head.indexOf("timestamp"), iD = head.indexOf("date"), iN = head.findIndex(h => h.includes("name"));
+  let iG = head.findIndex(h => h.includes("group"));
   if (iN < 0) iN = 2; if (iD < 0) iD = 1; if (iT < 0) iT = 0;
 
   const seen = new Map();
   for (const r of resp.slice(1)){
     const day = toISO(r[iD], fmt) || toISO(r[iT], fmt);
     const key = norm(r[iN]);
-    if (day === date && key && !seen.has(key)) seen.set(key, (r[iT] || "").trim());
+    if (day === date && key && !seen.has(key)) seen.set(key, {time:(r[iT] || "").trim(), group: iG >= 0 ? (r[iG] || "").trim() : ""});
   }
 
   const today = ymd(new Date());
   const dayOver = date < today;
   const masterKeys = new Set();
-  results = names.filter(n => { const k = norm(n); if (masterKeys.has(k)) return false; masterKeys.add(k); return true; })
+  const gf = $("groupFilter").value;
+  results = names.filter(n => { const k = norm(n.name); if (masterKeys.has(k)) return false; masterKeys.add(k); return true; })
     .map(n => {
-      const k = norm(n), hit = seen.has(k);
-      return { name: n, status: hit ? "Present" : (dayOver ? "Absent" : "Pending"), time: hit ? seen.get(k) : "" };
+      const k = norm(n.name), hit = seen.has(k), got = hit ? seen.get(k) : null;
+      return { name: n.name, group: (got && got.group) || n.group || "", status: hit ? "Present" : (dayOver ? "Absent" : "Pending"), time: hit ? got.time : "" };
     });
 
   const extra = [...seen.keys()].filter(k => !masterKeys.has(k));
@@ -199,17 +204,31 @@ async function run(){
 
 function render(){
   const q = norm($("q").value), flt = $("filter").value;
+  const groups = [...new Set(results.map(r => r.group).filter(Boolean))].sort((a, b) => a.localeCompare(b, undefined, {numeric:true}));
+  const gSel = $("groupFilter"), gPrev = gSel.value;
+  gSel.textContent = "";
+  [["", "All sub-groups"]].concat(groups.map(g => [g, g])).forEach(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; gSel.appendChild(o); });
+  gSel.value = groups.includes(gPrev) ? gPrev : "";
+  const gflt = gSel.value;
+  gSel.hidden = !groups.length;
+  const chips = $("chips"); chips.textContent = "";
+  groups.forEach(g => {
+    const m = results.filter(r => r.group === g), p = m.filter(r => r.status === "Present").length;
+    const d = document.createElement("div"); d.className = "chip";
+    const b = document.createElement("b"); b.textContent = p + "/" + m.length;
+    d.append(g + ": ", b, " present"); chips.appendChild(d);
+  });
   const count = s => results.filter(r => r.status === s).length;
   $("cP").textContent = count("Present"); $("cA").textContent = count("Absent");
   $("cW").textContent = count("Pending"); $("cT").textContent = results.length;
   const cls = {Present:"t-ok", Absent:"t-no", Pending:"t-wait"};
   const tb = $("rows"); tb.textContent = "";
-  results.filter(r => (!flt || r.status === flt) && (!q || norm(r.name).includes(q))).forEach((r, i) => {
+  results.filter(r => (!flt || r.status === flt) && (!gflt || r.group === gflt) && (!q || norm(r.name).includes(q))).forEach((r, i) => {
     const tr = document.createElement("tr");
-    [String(i + 1), r.name, null, r.time].forEach((v, j) => {
+    [String(i + 1), r.name, r.group || "\u2014", null, r.time].forEach((v, j) => {
       const td = document.createElement("td");
       if (j === 0) td.className = "n";
-      if (j === 2){ const s = document.createElement("span"); s.className = "tag " + cls[r.status]; s.textContent = r.status; td.appendChild(s); }
+      if (j === 3){ const s = document.createElement("span"); s.className = "tag " + cls[r.status]; s.textContent = r.status; td.appendChild(s); }
       else td.textContent = v;
       tr.appendChild(td);
     });
@@ -220,8 +239,8 @@ function render(){
 
 function exportCSV(){
   const esc = v => '"' + String(v).replace(/"/g, '""') + '"';
-  const out = [["Name","Status","Date","Time submitted"].map(esc).join(",")]
-    .concat(results.map(r => [r.name, r.status, $("date").value, r.time].map(esc).join(",")));
+  const out = [["Name","Sub-group","Status","Date","Time submitted"].map(esc).join(",")]
+    .concat(results.map(r => [r.name, r.group, r.status, $("date").value, r.time].map(esc).join(",")));
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([out.join("\n")], {type:"text/csv"}));
   a.download = "attendance-" + $("date").value + ".csv";
@@ -232,6 +251,7 @@ $("load").addEventListener("click", run);
 $("date").addEventListener("change", run);
 $("q").addEventListener("input", render);
 $("filter").addEventListener("change", render);
+$("groupFilter").addEventListener("change", render);
 $("export").addEventListener("click", exportCSV);
 if ($("urlResp").value && ($("urlNames").value || $("pasted").value.trim())) run();
 else if (!$("urlNames").value && !$("pasted").value.trim()) { $("settings").open = true; say("Add your Sheet 2 names link (or paste the names) under Data sources, then press Load attendance."); }
