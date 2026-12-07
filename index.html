@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Attendance Register</title>
+<style>
+:root{--bg:#f1f4f6;--card:#fff;--ink:#14212b;--mute:#5d6b76;--line:#d5dce1;--ok:#17703f;--okbg:#dff3e6;--no:#a8231b;--nobg:#fbe3e1;--wait:#7a5c00;--waitbg:#fbf0cc;--acc:#1f4e79;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#10171c;--card:#182229;--ink:#e6edf1;--mute:#93a3ae;--line:#2c3a44;--ok:#6fd49b;--okbg:#17372a;--no:#ff9a92;--nobg:#401d1b;--wait:#f0cd6b;--waitbg:#3b3110;--acc:#7db4e6;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:860px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:1.5rem;margin:0 0 4px;letter-spacing:-.01em}
+.sub{color:var(--mute);margin:0 0 20px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--mute);flex:1 1 200px}
+input,select,textarea,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+textarea{width:100%;min-height:90px;resize:vertical}
+button{cursor:pointer;background:var(--acc);color:#fff;border-color:var(--acc);font-weight:600}
+@media(prefers-color-scheme:dark){button{color:#0b1217}}
+button.alt{background:var(--card);color:var(--ink);border-color:var(--line);font-weight:500}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+details summary{cursor:pointer;color:var(--acc);font-weight:600}
+details .row{margin-top:12px}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.stat{flex:1 1 120px;border-radius:8px;padding:10px 14px;font-size:.85rem}
+.stat b{display:block;font-size:1.6rem;line-height:1.2;font-variant-numeric:tabular-nums}
+.s-ok{background:var(--okbg);color:var(--ok)}.s-no{background:var(--nobg);color:var(--no)}.s-wait{background:var(--waitbg);color:var(--wait)}.s-all{background:var(--bg);color:var(--mute)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.tools input{flex:1 1 180px}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{font-size:.8rem;color:var(--mute);font-weight:600}
+td.n{color:var(--mute);width:48px;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;min-width:78px;text-align:center;padding:2px 10px;border-radius:999px;font-size:.82rem;font-weight:600}
+.t-ok{background:var(--okbg);color:var(--ok)}.t-no{background:var(--nobg);color:var(--no)}.t-wait{background:var(--waitbg);color:var(--wait)}
+#msg{margin:0 0 12px;font-size:.9rem}.err{color:var(--no)}.info{color:var(--mute)}
+.note{font-size:.82rem;color:var(--mute);margin:8px 0 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Attendance register</h1>
+<p class="sub">Anyone who submitted the form on the chosen day is Present. Everyone else on the master list is Absent once the day is over.</p>
+
+<div class="panel">
+  <div class="row">
+    <label>Date
+      <input type="date" id="date">
+    </label>
+    <label>Date format in the sheet
+      <select id="fmt"><option value="dmy">Day / Month / Year</option><option value="mdy">Month / Day / Year</option></select>
+    </label>
+    <button id="load">Load attendance</button>
+  </div>
+  <p class="note">Reloads from the live sheet each time you press the button. Today stays Pending until midnight.</p>
+</div>
+
+<details class="panel" id="settings">
+  <summary>Data sources</summary>
+  <div class="row">
+    <label style="flex-basis:100%">Form responses CSV link (Sheet 1: Timestamp, Date, Select your Name)
+      <input type="url" id="urlResp" value="https://docs.google.com/spreadsheets/d/e/2PACX-1vQ8ipNDx6Yxdo6RfcUPTsm1CliGuHYyQFDvYYe1dqHkeqMEDAsCRQxH4meLpaOoiCsiqBkb4EwQ_8j_/pub?output=csv">
+    </label>
+    <label style="flex-basis:100%">Master names CSV link (Sheet 2). Publish Sheet 2 as CSV and paste its link here.
+      <input type="url" id="urlNames" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?gid=...&single=true&output=csv">
+    </label>
+    <label style="flex-basis:100%">Or paste the names, one per line (used when no link is given)
+      <textarea id="pasted" placeholder="Ada Okafor&#10;Tunde Bello&#10;..."></textarea>
+    </label>
+  </div>
+  <p class="note">Your choices are saved in this browser.</p>
+</details>
+
+<p id="msg" class="info" role="status"></p>
+
+<div class="panel" id="result" hidden>
+  <div class="stats">
+    <div class="stat s-ok"><b id="cP">0</b>Present</div>
+    <div class="stat s-no"><b id="cA">0</b>Absent</div>
+    <div class="stat s-wait"><b id="cW">0</b>Pending</div>
+    <div class="stat s-all"><b id="cT">0</b>On master list</div>
+  </div>
+  <div class="tools">
+    <input type="search" id="q" placeholder="Search names" aria-label="Search names">
+    <select id="filter" aria-label="Filter by status"><option value="">All statuses</option><option>Present</option><option>Absent</option><option>Pending</option></select>
+    <button class="alt" id="export">Download CSV</button>
+  </div>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>#</th><th>Name</th><th>Status</th><th>Time submitted</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+</div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
+};
+let results = [];
+
+function ymd(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+$("date").value = ymd(new Date());
+["urlResp","urlNames","pasted"].forEach(k => { const v = store.get(k); if (v !== null) $(k).value = v; });
+const f = store.get("fmt"); if (f) $("fmt").value = f;
+
+function parseCSV(text){
+  const rows = []; let row = [], cur = "", q = false;
+  for (let i = 0; i < text.length; i++){
+    const c = text[i];
+    if (q){
+      if (c === '"'){ if (text[i+1] === '"'){ cur += '"'; i++; } else q = false; }
+      else cur += c;
+    } else if (c === '"') q = true;
+    else if (c === ","){ row.push(cur); cur = ""; }
+    else if (c === "\n" || c === "\r"){
+      if (c === "\r" && text[i+1] === "\n") i++;
+      row.push(cur); rows.push(row); row = []; cur = "";
+    } else cur += c;
+  }
+  if (cur !== "" || row.length){ row.push(cur); rows.push(row); }
+  return rows.filter(r => r.some(x => x.trim() !== ""));
+}
+
+function toISO(s, fmt){
+  s = (s || "").trim(); if (!s) return "";
+  let m;
+  if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) return m[1]+"-"+m[2].padStart(2,"0")+"-"+m[3].padStart(2,"0");
+  if ((m = s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})/))) {
+    let d = m[1], mo = m[2];
+    if (fmt === "mdy") [d, mo] = [mo, d];
+    return m[3]+"-"+mo.padStart(2,"0")+"-"+d.padStart(2,"0");
+  }
+  const t = Date.parse(s);
+  return isNaN(t) ? "" : ymd(new Date(t));
+}
+const norm = s => (s || "").toLowerCase().replace(/\s+/g, " ").trim();
+
+async function getCSV(url){
+  const r = await fetch(url, {cache:"no-store"});
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return parseCSV(await r.text());
+}
+function say(t, err){ const m = $("msg"); m.textContent = t; m.className = err ? "err" : "info"; }
+
+async function run(){
+  const date = $("date").value, fmt = $("fmt").value;
+  const urlResp = $("urlResp").value.trim(), urlNames = $("urlNames").value.trim(), pasted = $("pasted").value;
+  ["urlResp","urlNames","pasted"].forEach(k => store.set(k, $(k).value)); store.set("fmt", fmt);
+  if (!date) return say("Pick a date first.", true);
+  if (!urlResp) return say("Add the form responses CSV link under Data sources.", true);
+  say("Loading…");
+  let resp;
+  try { resp = await getCSV(urlResp); }
+  catch(e){ return say("Could not load the responses sheet (" + e.message + "). Check the link is published as CSV and that you have internet access.", true); }
+
+  let names = [];
+  if (urlNames){
+    try { names = (await getCSV(urlNames)).map(r => (r[0] || "").trim()).filter(Boolean); }
+    catch(e){ return say("Could not load the master names sheet (" + e.message + ").", true); }
+    if (names.length && /^(name|names|full name|select your name)$/i.test(names[0])) names.shift();
+  } else {
+    names = pasted.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  }
+  if (!names.length) return say("No master list found. Add the Sheet 2 CSV link or paste the names under Data sources.", true);
+
+  const head = (resp[0] || []).map(norm);
+  let iT = head.indexOf("timestamp"), iD = head.indexOf("date"), iN = head.findIndex(h => h.includes("name"));
+  if (iN < 0) iN = 2; if (iD < 0) iD = 1; if (iT < 0) iT = 0;
+
+  const seen = new Map();
+  for (const r of resp.slice(1)){
+    const day = toISO(r[iD], fmt) || toISO(r[iT], fmt);
+    const key = norm(r[iN]);
+    if (day === date && key && !seen.has(key)) seen.set(key, (r[iT] || "").trim());
+  }
+
+  const today = ymd(new Date());
+  const dayOver = date < today;
+  const masterKeys = new Set();
+  results = names.filter(n => { const k = norm(n); if (masterKeys.has(k)) return false; masterKeys.add(k); return true; })
+    .map(n => {
+      const k = norm(n), hit = seen.has(k);
+      return { name: n, status: hit ? "Present" : (dayOver ? "Absent" : "Pending"), time: hit ? seen.get(k) : "" };
+    });
+
+  const extra = [...seen.keys()].filter(k => !masterKeys.has(k));
+  say(resp.length <= 1 ? "The responses sheet has no entries yet." :
+      (extra.length ? extra.length + " submission(s) did not match any name on the master list (check spelling): " + extra.join(", ") : "Loaded " + (resp.length - 1) + " responses."),
+      extra.length > 0);
+  render();
+}
+
+function render(){
+  const q = norm($("q").value), flt = $("filter").value;
+  const count = s => results.filter(r => r.status === s).length;
+  $("cP").textContent = count("Present"); $("cA").textContent = count("Absent");
+  $("cW").textContent = count("Pending"); $("cT").textContent = results.length;
+  const cls = {Present:"t-ok", Absent:"t-no", Pending:"t-wait"};
+  const tb = $("rows"); tb.textContent = "";
+  results.filter(r => (!flt || r.status === flt) && (!q || norm(r.name).includes(q))).forEach((r, i) => {
+    const tr = document.createElement("tr");
+    [String(i + 1), r.name, null, r.time].forEach((v, j) => {
+      const td = document.createElement("td");
+      if (j === 0) td.className = "n";
+      if (j === 2){ const s = document.createElement("span"); s.className = "tag " + cls[r.status]; s.textContent = r.status; td.appendChild(s); }
+      else td.textContent = v;
+      tr.appendChild(td);
+    });
+    tb.appendChild(tr);
+  });
+  $("result").hidden = false;
+}
+
+function exportCSV(){
+  const esc = v => '"' + String(v).replace(/"/g, '""') + '"';
+  const out = [["Name","Status","Date","Time submitted"].map(esc).join(",")]
+    .concat(results.map(r => [r.name, r.status, $("date").value, r.time].map(esc).join(",")));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([out.join("\n")], {type:"text/csv"}));
+  a.download = "attendance-" + $("date").value + ".csv";
+  a.click(); URL.revokeObjectURL(a.href);
+}
+
+$("load").addEventListener("click", run);
+$("date").addEventListener("change", run);
+$("q").addEventListener("input", render);
+$("filter").addEventListener("change", render);
+$("export").addEventListener("click", exportCSV);
+if ($("urlResp").value && ($("urlNames").value || $("pasted").value.trim())) run();
+else if (!$("urlNames").value && !$("pasted").value.trim()) { $("settings").open = true; say("Add your Sheet 2 names link (or paste the names) under Data sources, then press Load attendance."); }
+</script>
+</body>
+</html>
